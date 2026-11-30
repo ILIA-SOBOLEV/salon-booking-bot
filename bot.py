@@ -4,6 +4,8 @@ from datetime import date, timedelta
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
     CallbackQuery,
     InlineKeyboardButton,
@@ -15,6 +17,13 @@ from dotenv import load_dotenv
 load_dotenv()
 bot = Bot(token=os.getenv("BOT_TOKEN"))
 dp = Dispatcher()
+ADMIN_ID = int(os.getenv("ADMIN_ID"))
+
+
+class Booking(StatesGroup):
+    name = State()  # ждём имя
+    phone = State()  # ждём телефон
+
 
 # Словарь услуг: ключ (для программы) -> название (для клиента)
 SERVICES = {
@@ -103,15 +112,34 @@ async def choose_date(callback: CallbackQuery):
 
 
 @dp.callback_query(F.data.startswith("time:"))
-async def choose_time(callback: CallbackQuery):
+async def choose_time(callback: CallbackQuery, state: FSMContext):
     _, key, day, hour = callback.data.split(":")
-    await callback.message.answer(
-        f"Услуга: {SERVICES[key]}\n"
-        f"Дата: {day}\n"
-        f"Время: {hour}:00\n"
-        f"Скоро здесь будет ввод имени и телефона."
-    )
+    await state.update_data(key=key, day=day, hour=hour)  # запоминаем выбор
+    await state.set_state(Booking.name)  # теперь ждём имя
+    await callback.message.answer("Как вас зовут?")
     await callback.answer()
+
+
+@dp.message(Booking.name)
+async def get_name(message: Message, state: FSMContext):
+    await state.update_data(name=message.text)
+    await state.set_state(Booking.phone)
+    await message.answer("Ваш номер телефона:")
+
+
+@dp.message(Booking.phone)
+async def get_phone(message: Message, state: FSMContext):
+    data = await state.get_data()  # всё, что запомнили
+    text = (
+        f"Услуга: {SERVICES[data['key']]}\n"
+        f"Дата: {data['day']}\n"
+        f"Время: {data['hour']}:00\n"
+        f"Имя: {data['name']}\n"
+        f"Телефон: {message.text}"
+    )
+    await message.answer("Спасибо! Вы записаны ✅\n\n" + text)
+    await bot.send_message(ADMIN_ID, "🔔 Новая запись!\n\n" + text)
+    await state.clear()  # забываем, запись окончена
 
 
 async def main():
