@@ -13,6 +13,16 @@ A Telegram bot for online salon appointments: clients choose a service, date and
 - Instant notification to the administrator about every new booking
 - Bookings are stored in an SQLite database
 
+## Screenshots
+
+| Choosing a service | Choosing a date |
+|---|---|
+| ![Services](screenshots/01_services.png) | ![Date](screenshots/02_date.png) |
+
+| Choosing a time | Booking and notification |
+|---|---|
+| ![Time](screenshots/03_time.png) | ![Done](screenshots/04_done.png) |
+
 ## Tech stack
 Python 3, aiogram 3, SQLite, FSM (finite state machine)
 
