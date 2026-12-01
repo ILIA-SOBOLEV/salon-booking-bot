@@ -2,6 +2,7 @@ import asyncio
 import os
 from datetime import date, timedelta
 
+import db
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
@@ -15,6 +16,7 @@ from aiogram.types import (
 from dotenv import load_dotenv
 
 load_dotenv()
+db.init_db()
 bot = Bot(token=os.getenv("BOT_TOKEN"))
 dp = Dispatcher()
 ADMIN_ID = int(os.getenv("ADMIN_ID"))
@@ -69,8 +71,11 @@ HOURS = [10, 12, 14, 16, 18]
 
 
 def times_keyboard(service_key, day):
+    busy = db.get_busy_hours(day)  # список занятых часов, например [14]
     buttons = []
     for hour in HOURS:
+        if hour in busy:
+            continue  # занято — пропускаем, кнопку не создаём
         buttons.append(
             [
                 InlineKeyboardButton(
@@ -130,6 +135,19 @@ async def get_name(message: Message, state: FSMContext):
 @dp.message(Booking.phone)
 async def get_phone(message: Message, state: FSMContext):
     data = await state.get_data()  # всё, что запомнили
+    hour = int(data["hour"])
+
+    # Проверка: вдруг пока клиент вводил имя, это время занял другой
+    if hour in db.get_busy_hours(data["day"]):
+        await message.answer(
+            "Извините, это время только что заняли 😔\nНачните заново: /start"
+        )
+        await state.clear()
+        return
+
+    db.add_booking(
+        data["key"], data["day"], hour, data["name"], message.text, message.from_user.id
+    )
     text = (
         f"Услуга: {SERVICES[data['key']]}\n"
         f"Дата: {data['day']}\n"
