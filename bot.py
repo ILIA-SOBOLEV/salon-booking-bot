@@ -67,7 +67,7 @@ def dates_keyboard(service_key):
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
-HOURS = [10, 12, 14, 16, 18]
+HOURS = [10, 12, 14, 16, 18]  # часы работы салона
 
 
 def times_keyboard(service_key, day):
@@ -109,6 +109,15 @@ async def choose_service(callback: CallbackQuery):
 @dp.callback_query(F.data.startswith("date:"))
 async def choose_date(callback: CallbackQuery):
     _, key, day = callback.data.split(":")  # "date:haircut:2026-12-01" -> 3 части
+
+    if len(db.get_busy_hours(day)) >= len(HOURS):
+        await callback.message.answer(
+            "На этот день всё занято 😔\nВыберите другую дату:",
+            reply_markup=dates_keyboard(key),
+        )
+        await callback.answer()
+        return
+
     await callback.message.answer(
         f"Услуга: {SERVICES[key]}\nДата: {day}\nВыберите время:",
         reply_markup=times_keyboard(key, day),
